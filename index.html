@@ -1672,6 +1672,9 @@ function calendarBookingToSeminar(booking){
   return{
     semId:'calendar-'+String(booking.id||booking.booking_date||''),
     source:'calendar',
+    seriesId:booking.series_id||'',
+    seriesTotal:Number(booking.series_total)||1,
+    seriesSession:Number(booking.series_session)||1,
     title:booking.topic||'Δράση Συλλόγου',
     date:booking.booking_date||'',
     time:booking.action_time||'',
@@ -2367,9 +2370,18 @@ function renderSeminars(t){
   var manualSeminars=Array.isArray(t.seminars)?t.seminars.slice():[];
   manualSeminars.forEach(function(item){if(!item.source)item.source='profile';});
 
-  var linkedCalendar=calendarBookings
-    .filter(function(booking){return bookingMatchesTherapist(booking,t);})
-    .map(calendarBookingToSeminar);
+  var seriesGroups={};
+  calendarBookings.filter(function(booking){return bookingMatchesTherapist(booking,t);}).forEach(function(booking){
+    var key=booking.series_id||('single:'+String(booking.id||booking.booking_date));
+    if(!seriesGroups[key])seriesGroups[key]=[];
+    seriesGroups[key].push(booking);
+  });
+  var todayKey=getAthensDateKey();
+  var linkedCalendar=Object.keys(seriesGroups).map(function(key){
+    var occurrences=seriesGroups[key].sort(function(a,b){return String(a.booking_date).localeCompare(String(b.booking_date));});
+    var next=occurrences.find(function(b){return String(b.booking_date)>=todayKey;})||occurrences[occurrences.length-1];
+    return calendarBookingToSeminar(next);
+  });
 
   var seminars=manualSeminars.concat(linkedCalendar);
   var seen={};
@@ -2389,7 +2401,7 @@ function renderSeminars(t){
     var item=document.createElement('div');
     item.className='seminar-item '+mapActivityCategoryClass(s);
 
-    var isPast=isSeminarCompleted(s);
+    var isPast=isSeminarCompleted(s) && !(s.seriesId && s.seriesSession < s.seriesTotal);
     var badge='<span class="sem-badge '+(isPast?'past':'upcoming')+'">'+
       (isPast?'Ολοκληρώθηκε':'Προσεχώς')+'</span>';
 
