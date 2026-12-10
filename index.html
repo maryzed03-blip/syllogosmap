@@ -1345,6 +1345,7 @@ html.sepsyg-embedded-frame .modal{
 </div>
 <p id="profileBio" class="profile-bio"></p>
 <div id="profileLinks" class="profile-links"></div>
+<div style="display:flex;flex-wrap:wrap;gap:8px;margin:16px 0"><button type="button" class="expand-btn" id="copyProfileLink">Αντιγραφή συνδέσμου</button><button type="button" class="expand-btn" id="returnProfileMap">← Επιστροφή στον χάρτη</button><span id="profileLinkStatus" role="status" aria-live="polite"></span></div>
 
 <h4 class="section-label">Σεμινάρια &amp; δράσεις</h4>
 <div id="seminarsList"></div>
@@ -1495,6 +1496,11 @@ var mapAuthReady=false;
 var pendingPoint=null;
 var pendingPrefecture='';
 var activeTherapistId=null;
+var pendingProfileId=new URL(window.location.href).searchParams.get('profile');
+function profilePublicUrl(id){var u=new URL('https://syllogosmap.vercel.app/');u.searchParams.set('profile',id);return u.href;}
+var profileLinkStatus=document.getElementById('profileLinkStatus');
+document.getElementById('copyProfileLink').addEventListener('click',async function(){if(!activeTherapistId)return;var url=profilePublicUrl(activeTherapistId);try{await navigator.clipboard.writeText(url);profileLinkStatus.textContent='✓ Ο σύνδεσμος αντιγράφηκε';}catch(e){window.prompt('Αντέγραψε τον σύνδεσμο του βιογραφικού:',url);}});
+document.getElementById('returnProfileMap').addEventListener('click',function(){closeModal(profileModal);});
 var editingId=null;
 var selectedPath=null;
 var draftDragging=false;
@@ -1503,7 +1509,7 @@ var therapistDraftTimer=0;
 var therapistFormBaseline='';
 
 function openModal(m){m.classList.add('open');m.setAttribute('aria-hidden','false');}
-function closeModal(m){m.classList.remove('open');m.setAttribute('aria-hidden','true');}
+function closeModal(m){m.classList.remove('open');m.setAttribute('aria-hidden','true');if(m===profileModal){var u=new URL(window.location.href);if(u.searchParams.has('profile')){u.searchParams.delete('profile');history.replaceState(null,'',u.href);}pendingProfileId=null;}}
 
 function therapistDraftKey(){
   var who=normalizePersonName(portalMemberName||'portal')||'portal';
@@ -1784,6 +1790,7 @@ function subscribeTherapists(){
     });
     renderMarkers();
     renderTherapistDirectory();
+    if(pendingProfileId && (!snapshot.metadata.fromCache || therapists.some(function(t){return t.id===pendingProfileId;}))){var id=pendingProfileId;pendingProfileId=null;if(therapists.some(function(t){return t.id===id;})){showProfile(id,true);}else{var u=new URL(window.location.href);u.searchParams.delete('profile');history.replaceState(null,'',u.href);window.alert('Το βιογραφικό δεν είναι διαθέσιμο.');}}
   },function(err){
     console.error('Firestore error',err);
     window.alert('Δεν ήταν δυνατή η σύνδεση με τη βάση δεδομένων.');
@@ -2469,6 +2476,7 @@ async function deleteSeminar(therapistId,semId){
 function showProfile(id,startExpanded){
   var t=therapists.find(function(item){return item.id===id;});if(!t)return;
   activeTherapistId=id;
+  var u=new URL(window.location.href);u.searchParams.set('profile',id);history.replaceState(null,'',u.href);profileLinkStatus.textContent='';
 
   profileCard.classList.remove('expanded');
   profileCompact.style.display='block';
